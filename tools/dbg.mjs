@@ -1,0 +1,23 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: (process.env.GL ?? '--use-angle=d3d11,--enable-gpu,--ignore-gpu-blocklist').split(',') });
+const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+page.on('console', (m) => { if (m.type() === 'error') console.log('[err]', m.text().slice(0, 300)); });
+await page.goto('http://localhost:5199/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(3000);
+await page.getByRole('button', { name: 'Compare 3 budget laptops for students' }).click();
+await page.waitForTimeout(6000);
+await page.evaluate(() => { const s = window.__ember.useApp.getState(); s.throwScroll(); });
+await page.waitForTimeout(15000);
+console.log(await page.evaluate(() => {
+  const { scene, panelWorldPos, useApp } = window.__ember;
+  const st = useApp.getState();
+  const a = st.answers[st.current];
+  const names = {};
+  scene.traverse((o) => { const n = o.constructor.name; names[n] = (names[n] ?? 0) + 1; });
+  const conts = [];
+  scene.traverse((o) => { if (o.constructor.name === 'Container' && o.parent?.constructor.name !== 'Container') { const p = o.getWorldPosition(o.position.clone()); conts.push({ p: p.toArray().map((v) => +v.toFixed(2)), vis: o.visible, size: o.size?.value }); } });
+  return JSON.stringify({ phase: st.phase, root: !!a?.root, panels: a?.root?.props?.panels?.length, pos: [...panelWorldPos.entries()].map(([k, v]) => [k, v.toArray().map((x) => +x.toFixed(2))]), names, conts }, null, 1);
+}));
+await page.screenshot({ path: process.argv[2] + '/dbg.png' });
+await browser.close();

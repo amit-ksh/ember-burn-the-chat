@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.deploy.json
+*.log
+.env
+tools/node_modules/
+tools/out/
