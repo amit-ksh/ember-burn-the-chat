@@ -1,13 +1,18 @@
 // The holiday cabin, drawn like a flat illustration (cel shading + ink outlines): a red-brick
 // fireplace with an arched opening, holly garland and bells, patterned stockings, a clock with a
 // bow, framed pictures, red and green wingback chairs, a coffee table with cocoa, a log pile, a
-// tree in a barrel and a sleeping cat, in a warm cream room.
+// tree in a barrel and a cat asleep in the red chair, in a warm cream room.
 import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, MeshBasicMaterial, Object3D, Shape, SphereGeometry, Texture, Vector3 } from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, MeshBasicMaterial, Object3D, PointsMaterial, Shape, SphereGeometry, Sprite, SpriteMaterial, Texture, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as tex from './textures';
 import { inkGeometry, inkMaterial, T, toon } from './toon';
+import { Poke, Swing } from './interact';
+import { Cat } from './Cat';
+import { sfx } from '../audio';
+import { FIRE_POS, flare } from '../fx';
+import { emit } from './Embers';
 
 const CREAM = '#fbe3a6';
 const WOOD = '#7b4a2b';
@@ -160,14 +165,14 @@ function Garland() {
       <instancedMesh ref={berries} args={[berryGeo, toon(RED), berryCount]} />
       {/* golden bells */}
       {[-1, 1].map((s) => (
-        <group key={s} position={[s * 0.055, 1.6, -2.02]} rotation-z={s * -0.35}>
+        <Swing key={s} hint="Ring the bells" onPoke={() => sfx.jingle(9)} push={7} position={[s * 0.055, 1.6, -2.02]} rotation-z={s * -0.35}>
           <T color={GOLD} position-y={-0.02} ink={0.008}>
             <cylinderGeometry args={[0.02, 0.06, 0.09, 16]} />
           </T>
           <T color="#b7791f" position-y={-0.075} ink={0.005}>
             <sphereGeometry args={[0.014, 10, 8]} />
           </T>
-        </group>
+        </Swing>
       ))}
     </group>
   );
@@ -184,8 +189,8 @@ function Ornaments() {
   ] as const;
   return (
     <group>
-      {list.map(([x, len, c]) => (
-        <group key={x} position={[x, 1.45, -2.08]}>
+      {list.map(([x, len, c], i) => (
+        <Swing key={x} hint="Flick the ornament" onPoke={() => sfx.tink(i)} position={[x, 1.45, -2.08]}>
           <mesh position-y={-len / 2} material={toon('#5a3420')}>
             <cylinderGeometry args={[0.003, 0.003, len, 4]} />
           </mesh>
@@ -195,7 +200,7 @@ function Ornaments() {
           <T color={GOLD} position-y={-len + 0.005} ink={0.004}>
             <cylinderGeometry args={[0.014, 0.014, 0.018, 10]} />
           </T>
-        </group>
+        </Swing>
       ))}
     </group>
   );
@@ -221,14 +226,14 @@ function Stockings() {
   return (
     <group>
       {[-0.55, 0, 0.55].map((x, i) => (
-        <group key={x} position={[x, 1.42, -2.06]} rotation-z={(i - 1) * 0.04}>
+        <Swing key={x} hint="Jiggle the stocking" onPoke={() => (sfx.boing(), sfx.jingle(3))} push={3.5} nudge={0.8} position={[x, 1.42, -2.06]} rotation-z={(i - 1) * 0.04}>
           <T map={fabrics[i]} ink={0.012}>
             <primitive object={geo} attach="geometry" />
           </T>
           <T color="#fdf3e1" position={[0, -0.02, 0.025]} ink={0.009}>
             <primitive object={new RoundedBoxGeometry(0.2, 0.08, 0.08, 3, 0.03)} attach="geometry" />
           </T>
-        </group>
+        </Swing>
       ))}
     </group>
   );
@@ -255,8 +260,9 @@ function WallArt() {
           </mesh>
         </group>
       ))}
-      {/* clock with a bow */}
-      <group position={[0, 2.28, -2.47]}>
+      {/* clock with a bow; the hands show the real time */}
+      <Poke hint="Hear the clock" onPoke={sfx.cuckoo} squash={0.25} position={[0, 2.28, -2.47]}>
+        <ClockHands />
         <T color="#c8902f" rotation-x={Math.PI / 2} ink={0.01}>
           <cylinderGeometry args={[0.19, 0.19, 0.05, 40]} />
         </T>
@@ -270,7 +276,40 @@ function WallArt() {
             </T>
           ))}
         </group>
-      </group>
+      </Poke>
+    </group>
+  );
+}
+
+function ClockHands() {
+  const hour = useRef<Group>(null);
+  const minute = useRef<Group>(null);
+  const second = useRef<Group>(null);
+  useFrame(() => {
+    const d = new Date();
+    const sec = d.getSeconds() + d.getMilliseconds() / 1000;
+    const min = d.getMinutes() + sec / 60;
+    const hr = (d.getHours() % 12) + min / 60;
+    // the second hand ticks: jumps to each second with a tiny overshoot
+    const tickT = Math.min(1, (sec % 1) * 8);
+    const tick = Math.floor(sec) + tickT + Math.sin(tickT * Math.PI) * 0.15;
+    if (hour.current) hour.current.rotation.z = -(hr / 12) * Math.PI * 2;
+    if (minute.current) minute.current.rotation.z = -(min / 60) * Math.PI * 2;
+    if (second.current) second.current.rotation.z = -(tick / 60) * Math.PI * 2;
+  });
+  const hand = (len: number, w: number, color: string, z: number) => (
+    <mesh position={[0, len / 2 - 0.012, z]} material={toon(color)}>
+      <boxGeometry args={[w, len, 0.004]} />
+    </mesh>
+  );
+  return (
+    <group position-z={0.03}>
+      <group ref={hour}>{hand(0.085, 0.014, '#2b1a12', 0)}</group>
+      <group ref={minute}>{hand(0.125, 0.009, '#2b1a12', 0.003)}</group>
+      <group ref={second}>{hand(0.13, 0.003, RED, 0.006)}</group>
+      <mesh position-z={0.009} rotation-x={Math.PI / 2} material={toon(GOLD)}>
+        <cylinderGeometry args={[0.012, 0.012, 0.006, 16]} />
+      </mesh>
     </group>
   );
 }
@@ -348,7 +387,9 @@ function CoffeeTable() {
         [-0.16, 0.06, true],
         [0.17, 0.08, false],
       ].map(([x, z, cane]) => (
-        <group key={String(x)} position={[x as number, 0.53, z as number]}>
+        <Poke key={String(x)} hint="Sip the cocoa" onPoke={sfx.sip} position={[x as number, 0.48, z as number]}>
+          <Steam seed={x as number} />
+          <group position-y={0.05}>
           <T color="#f3e6c8" ink={0.007}>
             <cylinderGeometry args={[0.045, 0.04, 0.1, 18]} />
           </T>
@@ -368,7 +409,8 @@ function CoffeeTable() {
               </mesh>
             </group>
           ) : null}
-        </group>
+          </group>
+        </Poke>
       ))}
       <T color={RED} position={[0.0, 0.5, -0.14]} rotation-y={0.2} ink={0.006}>
         <boxGeometry args={[0.17, 0.035, 0.12]} />
@@ -380,6 +422,84 @@ function CoffeeTable() {
   );
 }
 
+/** Two curly wisps rising from a mug, forever. */
+function Steam({ seed }: { seed: number }) {
+  const map = useTex(tex.steam);
+  const mats = useMemo(() => [0, 1].map(() => new SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 })), [map]);
+  const refs = useRef<(Sprite | null)[]>([]);
+  useFrame(({ clock }) => {
+    refs.current.forEach((r, i) => {
+      if (!r) return;
+      const p = (clock.elapsedTime * 0.32 + i * 0.5 + seed) % 1;
+      r.position.set(Math.sin(p * 5 + i * 2) * 0.012, 0.15 + p * 0.16, 0);
+      r.scale.set((i ? -1 : 1) * (0.035 + p * 0.02), 0.1 + p * 0.05, 1);
+      mats[i].opacity = Math.sin(p * Math.PI) * 0.85;
+    });
+  });
+  return (
+    <group>
+      {mats.map((m, i) => (
+        <sprite key={i} ref={(r) => void (refs.current[i] = r)} material={m} />
+      ))}
+    </group>
+  );
+}
+
+/** Wrapped presents under the tree; poke one and it hops and jingles. */
+function Presents() {
+  const list: [number, number, number, number, string, string, number][] = [
+    // x, z, w, h, paper, ribbon, yaw
+    [2.32, -2.22, 0.22, 0.17, RED, GOLD, 0.3],
+    [2.62, -1.98, 0.18, 0.24, GREEN, '#fdf3e1', -0.2],
+    [2.92, -2.12, 0.22, 0.14, '#3c6fb4', RED, 0.6],
+  ];
+  return (
+    <group>
+      {list.map(([x, z, w, h, paper, ribbon, yaw], i) => (
+        <Poke key={i} hint="Shake the present" onPoke={() => (sfx.jingle(5), sfx.boing())} squash={0.6} position={[x, 0, z]} rotation-y={yaw}>
+          <T color={paper} position-y={h / 2} ink={0.01}>
+            <primitive object={new RoundedBoxGeometry(w, h, w, 2, 0.015)} attach="geometry" />
+          </T>
+          <mesh position-y={h / 2} material={toon(ribbon)}>
+            <boxGeometry args={[w + 0.006, h + 0.006, 0.035]} />
+          </mesh>
+          <mesh position-y={h / 2} material={toon(ribbon)}>
+            <boxGeometry args={[0.035, h + 0.006, w + 0.006]} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <T key={s} color={ribbon} position={[s * 0.035, h + 0.02, 0]} rotation-z={s * 0.5} scale={[0.045, 0.028, 0.02]} ink={0.15}>
+              <sphereGeometry args={[1, 12, 8]} />
+            </T>
+          ))}
+        </Poke>
+      ))}
+    </group>
+  );
+}
+
+/** Dust motes drifting slowly in the warm light. */
+function Motes() {
+  const N = 70;
+  const { geo, seeds } = useMemo(() => {
+    const geo = new BufferGeometry();
+    const seeds = new Float32Array(N * 3);
+    for (let i = 0; i < N * 3; i++) seeds[i] = Math.random();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(N * 3), 3));
+    return { geo, seeds };
+  }, []);
+  const mat = useMemo(() => new PointsMaterial({ color: '#fff3c4', size: 0.014, transparent: true, opacity: 0.7, depthWrite: false, blending: AdditiveBlending }), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const a = geo.getAttribute('position') as BufferAttribute;
+    for (let i = 0; i < N; i++) {
+      const sx = seeds[i * 3], sy = seeds[i * 3 + 1], sz = seeds[i * 3 + 2];
+      a.setXYZ(i, (sx - 0.5) * 4 + Math.sin(t * 0.13 + sy * 20) * 0.25, 0.3 + ((sy * 2.2 + t * 0.03 * (0.5 + sz)) % 2.2), -2.3 + sz * 2.2 + Math.cos(t * 0.1 + sx * 20) * 0.2);
+    }
+    a.needsUpdate = true;
+  });
+  return <points geometry={geo} material={mat} />;
+}
+
 function LogPile() {
   const end = useTex(tex.logEnd);
   const mats = useMemo(() => [toon(WOOD), toon('#ffffff', end), toon('#ffffff', end)], [end]);
@@ -387,13 +507,23 @@ function LogPile() {
   const logs: [number, number][] = [];
   for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - row; i++) logs.push([(i - (2 - row) / 2) * 0.18, 0.085 + row * 0.155]);
   return (
-    <group position={[-2.65, 0, -2.45]} rotation-y={0.35}>
+    <Poke
+      hint="Toss a log on the fire"
+      onPoke={() => {
+        flare(0.9);
+        sfx.flare();
+        emit(FIRE_POS, 40, { spread: 0.4, speed: 0.9, lifetime: 1.5 });
+      }}
+      squash={0.3}
+      position={[-2.65, 0, -2.45]}
+      rotation-y={0.35}
+    >
       {logs.map(([x, y], i) => (
         <T key={i} material={mats} position={[x, y, (i % 2) * 0.04]} rotation-x={Math.PI / 2} ink={0.01}>
           <primitive object={geo} attach="geometry" />
         </T>
       ))}
-    </group>
+    </Poke>
   );
 }
 
@@ -444,14 +574,31 @@ function Tree() {
     return out;
   }, []);
   const bulbMats = useMemo(() => ['#ffd36b', '#ff9a4a', '#fff0b0'].map((c) => new MeshBasicMaterial({ color: c, toneMapped: false })), []);
-  useFrame(({ clock }) => {
+  const starRef = useRef<Group>(null);
+  const party = useRef({ until: -1, spin: 0 });
+  const clock = useThree((s) => s.clock);
+  useFrame((_, dt) => {
+    const t = clock.elapsedTime;
+    const on = t < party.current.until;
     lights.current?.children.forEach((c, i) => {
-      c.visible = Math.sin(clock.elapsedTime * 2 + i * 1.3) > -0.6;
+      // calm twinkle; after a poke, a fast chase running up the spiral
+      c.visible = on ? Math.sin(t * 14 - i * 0.9) > 0 : Math.sin(t * 2 + i * 1.3) > -0.6;
     });
+    const p = party.current;
+    p.spin = Math.max(0, p.spin - dt * 1.4);
+    if (starRef.current) {
+      starRef.current.rotation.y = (1 - p.spin * p.spin) * Math.PI * 2 * (p.spin > 0 ? 1 : 0);
+      starRef.current.position.y = 1.86 + Math.sin(t * 1.5) * 0.01 + Math.sin(p.spin * Math.PI) * 0.06;
+    }
   });
+  const poke = () => {
+    party.current.until = clock.elapsedTime + 4;
+    party.current.spin = 1;
+    sfx.sparkle();
+  };
   const star = useMemo(() => new ExtrudeGeometry(starShape(0.11), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2 }), []);
   return (
-    <group position={[2.6, 0, -2.45]}>
+    <Poke hint="Light up the tree" onPoke={poke} squash={0.15} hover={0.02} position={[2.6, 0, -2.45]}>
       <T map={staves} position-y={0.19} ink={0.012}>
         <cylinderGeometry args={[0.3, 0.26, 0.38, 24]} />
       </T>
@@ -480,40 +627,12 @@ function Tree() {
           </mesh>
         ))}
       </group>
-      <T color="#f5b731" emissive="#f5b731" emissiveIntensity={0.5} position={[0, 1.86, -0.015]} ink={0.008}>
-        <primitive object={star} attach="geometry" />
-      </T>
-    </group>
-  );
-}
-
-function Cat() {
-  const body = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.04;
-  });
-  const fur = '#e08a3c';
-  return (
-    <group position={[0.85, 0, -1.95]} rotation-y={-0.5}>
-      <group ref={body}>
-        <T color={fur} position-y={0.1} scale={[0.22, 0.13, 0.16]} ink={0.06}>
-          <sphereGeometry args={[1, 20, 14]} />
+      <group ref={starRef} position-y={1.86}>
+        <T color="#f5b731" emissive="#f5b731" emissiveIntensity={0.5} position-z={-0.015} ink={0.008}>
+          <primitive object={star} attach="geometry" />
         </T>
       </group>
-      <group position={[0.2, 0.11, 0.06]}>
-        <T color={fur} scale={[1, 0.85, 1]} ink={0.009}>
-          <sphereGeometry args={[0.085, 16, 12]} />
-        </T>
-        {[-0.04, 0.04].map((z) => (
-          <T key={z} color={fur} position={[0.01, 0.075, z]} rotation-z={-0.2} ink={0.005}>
-            <coneGeometry args={[0.025, 0.05, 4]} />
-          </T>
-        ))}
-      </group>
-      <T color={fur} position={[-0.05, 0.04, 0.1]} rotation={[Math.PI / 2, 0, 0.4]} ink={0.006}>
-        <torusGeometry args={[0.17, 0.025, 8, 20, Math.PI * 0.9]} />
-      </T>
-    </group>
+    </Poke>
   );
 }
 
@@ -531,16 +650,18 @@ export function Cabin() {
       <mesh position={[0, 0.006, -0.95]} rotation-x={-Math.PI / 2} material={toon('#ffffff', rug)}>
         <circleGeometry args={[1.25, 48]} />
       </mesh>
-      <group position={[-1.8, 0, -2.05]} rotation-y={0.55}>
+      <Poke hint="Fluff the cushions" onPoke={sfx.thump} squash={0.18} hover={0.015} position={[-1.8, 0, -2.05]} rotation-y={0.55}>
         <Wingback color="#a3272b" dark="#86201f" />
-      </group>
-      <group position={[1.8, 0, -2.05]} rotation-y={-0.55}>
+        <Cat position={[-0.06, 0.425, 0.08]} rotationY={-0.75} scale={0.86} />
+      </Poke>
+      <Poke hint="Fluff the cushions" onPoke={sfx.thump} squash={0.18} hover={0.015} position={[1.8, 0, -2.05]} rotation-y={-0.55}>
         <Wingback color="#2f6b3a" dark="#24552e" throwOver={knit} />
-      </group>
+      </Poke>
       <CoffeeTable />
       <LogPile />
       <Tree />
-      <Cat />
+      <Presents />
+      <Motes />
       <hemisphereLight args={['#fff2d6', '#d9a066', 1.3]} />
       <directionalLight position={[1.5, 3.5, 2.5]} intensity={1.5} color="#fff4e0" />
     </group>

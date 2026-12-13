@@ -167,4 +167,85 @@ export const sfx = {
     tone(783.99, 2.6, 0.08, 'sine', 0.3);
   },
   click: () => tone(660, 0.15, 0.04, 'triangle', 0, false),
+  /** A short cartoon meow: a sawtooth that rises then falls, through a moving band-pass. */
+  meow: () => {
+    if (!ctx || !master || muted) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(520, t);
+    o.frequency.linearRampToValueAtTime(820, t + 0.18);
+    o.frequency.linearRampToValueAtTime(430, t + 0.6);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.linearRampToValueAtTime(1800, t + 0.2);
+    f.frequency.linearRampToValueAtTime(700, t + 0.6);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.2, t + 0.06);
+    g.gain.setValueAtTime(0.2, t + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+    o.connect(f).connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.7);
+  },
+  /** A purr: low rumble pulsing about 26 times a second. */
+  purr: () => {
+    if (!ctx || !master || muted) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer(ctx, 2, true);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 280;
+    const pulse = ctx.createGain();
+    pulse.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 26;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.5;
+    lfo.connect(depth).connect(pulse.gain);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.9, t + 0.3);
+    env.gain.setValueAtTime(0.9, t + 1.3);
+    env.gain.linearRampToValueAtTime(0, t + 1.9);
+    src.connect(f).connect(pulse).connect(env).connect(master);
+    src.start(t);
+    lfo.start(t);
+    src.stop(t + 2);
+    lfo.stop(t + 2);
+  },
+  /** Sleigh-bell jingle. */
+  jingle: (n = 7) => {
+    for (let i = 0; i < n; i++) tone(2200 + Math.random() * 1600, 0.35, 0.025, 'triangle', i * 0.045 + Math.random() * 0.03);
+  },
+  /** A glass ornament tink, pitched by index. */
+  tink: (i = 0) => tone(SCALE[i % SCALE.length] * 4, 0.9, 0.035, 'sine'),
+  /** Rising sparkle arpeggio. */
+  sparkle: () => SCALE.forEach((f, i) => tone(f * 2, 0.8, 0.03, 'sine', i * 0.06)),
+  cuckoo: () => {
+    tone(659.25, 0.35, 0.09, 'triangle', 0);
+    tone(523.25, 0.5, 0.09, 'triangle', 0.28);
+  },
+  /** Soft cushion thump. */
+  thump: () => burst(0.18, 140, 0.8, 0.35, 'lowpass', 60),
+  boing: () => {
+    if (!ctx || !master || muted) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(180, t);
+    o.frequency.exponentialRampToValueAtTime(520, t + 0.12);
+    o.frequency.exponentialRampToValueAtTime(260, t + 0.35);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.45);
+  },
+  sip: () => burst(0.25, 900, 1.5, 0.08, 'bandpass', 2200),
 };

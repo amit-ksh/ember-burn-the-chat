@@ -86,3 +86,46 @@ button:active { transform: translate(2px, 2px) !important; box-shadow: 1px 1px 0
   .code { left: 12px; right: 12px; width: auto; top: auto; bottom: 170px; max-height: 32vh; }
   .intro { top: 15%; }
 }
+
+/* ---- micro-interactions ---- */
+.brand { cursor: pointer; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1); user-select: none; }
+.brand:hover { transform: rotate(1.5deg) scale(1.04); }
+.brand:active { transform: rotate(-4deg) scale(0.96); }
+.brand:hover h1 { animation: flicker 0.5s ease-in-out infinite alternate; }
+
+.ghost svg { vertical-align: -3px; margin-right: 2px; }
+.actions .ghost { animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+
+.chip { animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; animation-delay: calc(var(--i, 0) * 55ms + 150ms); }
+.chip:nth-child(odd):hover { transform: translate(-1px, -2px) rotate(-1.5deg); }
+.chip:nth-child(even):hover { transform: translate(-1px, -2px) rotate(1.5deg); }
+
+.ask input { transition: box-shadow 0.15s, transform 0.15s, border-color 0.15s; }
+.ask input:focus { outline: none; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink), 0 0 0 4px rgba(243, 180, 60, 0.45); }
+.ask .primary { transition: transform 0.08s, box-shadow 0.08s, filter 0.2s; }
+.ask:not(.typing) .primary { filter: saturate(0.8); }
+.ask.typing .primary { animation: glow 1.4s ease-in-out infinite; }
+.ask.sent { animation: send 0.45s ease; }
+
+.intro .tip { margin-top: 8px; font-size: 13px; font-style: italic; color: var(--green); }
+.toss:not(:disabled):hover { animation-play-state: paused; }
+
+.dots::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; }
+
+.hint {
+  position: fixed; left: 0; top: 0; pointer-events: none; z-index: 10; white-space: nowrap;
+  padding: 4px 11px; border-radius: 999px; background: var(--cream); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
+  font-size: 13px; font-weight: 600; opacity: 0; scale: 0.85; transition: opacity 0.12s, scale 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.hint.on { opacity: 1; scale: 1; }
+@media (hover: none) { .hint { display: none; } }
+
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.8); } }
+@keyframes glow { 50% { box-shadow: 3px 3px 0 var(--ink), 0 0 0 5px rgba(217, 65, 46, 0.25); } }
+@keyframes send { 30% { transform: translateY(-6px) scale(0.98); } 60% { transform: translateY(2px); } }
+@keyframes flicker { from { text-shadow: 0 0 0 rgba(243, 180, 60, 0); } to { text-shadow: 0 0 10px rgba(243, 180, 60, 0.9); } }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

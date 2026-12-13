@@ -13,3 +13,19 @@ export function flare(amount = 1) {
 
 /** Last known world position of each live panel, keyed by panel key (for leaving animations). */
 export const panelWorldPos = new Map<string, Vector3>();
+
+/** The "what happens if you click this" label shown next to the cursor (null when nothing is hovered). */
+let hint: string | null = null;
+const hintSubs = new Set<() => void>();
+export const hints = {
+  get: () => hint,
+  set(h: string | null) {
+    if (h === hint) return;
+    hint = h;
+    hintSubs.forEach((f) => f());
+  },
+  sub(f: () => void) {
+    hintSubs.add(f);
+    return () => void hintSubs.delete(f);
+  },
+};

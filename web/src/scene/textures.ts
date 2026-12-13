@@ -127,20 +127,75 @@ export const clockFace = () =>
       g.lineTo(128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110);
       g.stroke();
     }
-    g.lineWidth = 9;
+  });
+
+/** A big outlined letter (the sleeping cat's z's). */
+export const letter = (ch: string) =>
+  make(128, 128, (g) => {
+    g.font = 'bold 92px Georgia, serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 14;
+    g.strokeStyle = INK;
+    g.strokeText(ch, 64, 66);
+    g.fillStyle = '#fff6df';
+    g.fillText(ch, 64, 66);
+  });
+
+/** A cartoon heart with an ink edge. */
+export const heart = () =>
+  make(128, 128, (g) => {
     g.beginPath();
-    g.moveTo(128, 128);
-    g.lineTo(118, 70);
-    g.stroke();
-    g.lineWidth = 6;
-    g.beginPath();
-    g.moveTo(128, 128);
-    g.lineTo(120, 40);
-    g.stroke();
-    g.fillStyle = INK;
-    g.beginPath();
-    g.arc(128, 128, 9, 0, Math.PI * 2);
+    g.moveTo(64, 110);
+    g.bezierCurveTo(8, 72, 12, 18, 44, 20);
+    g.bezierCurveTo(56, 21, 62, 30, 64, 40);
+    g.bezierCurveTo(66, 30, 72, 21, 84, 20);
+    g.bezierCurveTo(116, 18, 120, 72, 64, 110);
+    g.fillStyle = '#e4572e';
     g.fill();
+    g.lineWidth = 9;
+    g.strokeStyle = INK;
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.beginPath();
+    g.ellipse(42, 42, 9, 6, -0.6, 0, Math.PI * 2);
+    g.fill();
+  });
+
+/** A curly wisp of steam. */
+export const steam = () =>
+  make(64, 192, (g) => {
+    const path = () => {
+      g.beginPath();
+      g.moveTo(32, 180);
+      g.bezierCurveTo(8, 140, 56, 110, 32, 75);
+      g.bezierCurveTo(14, 48, 44, 30, 34, 12);
+    };
+    g.lineWidth = 15;
+    g.strokeStyle = 'rgba(43,26,18,0.28)';
+    path();
+    g.stroke();
+    g.lineWidth = 9;
+    g.strokeStyle = '#ffffff';
+    path();
+    g.stroke();
+  });
+
+/** Ginger tabby fur: wavy darker bands (wrapped as rings around the body). */
+export const tabby = () =>
+  make(128, 256, (g) => {
+    g.fillStyle = '#e8913f';
+    g.fillRect(0, 0, 128, 256);
+    g.fillStyle = '#c66d25';
+    for (let i = 0; i < 9; i++) {
+      const y = 30 + i * 24;
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0; x <= 128; x += 8) g.lineTo(x, y + Math.sin(x * 0.1 + i) * 3);
+      for (let x = 128; x >= 0; x -= 8) g.lineTo(x, y + 8 + Math.sin(x * 0.12 + i * 2) * 3);
+      g.closePath();
+      g.fill();
+    }
   });
 
 /** Framed pictures for the chimney: 'mountain' | 'deer' | 'tree' | 'snowflake'. */
